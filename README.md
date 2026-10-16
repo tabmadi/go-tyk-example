@@ -1,128 +1,87 @@
-# 🚀 Go Project Template
+# Go Tyk Example
 
-[![Go Version](https://img.shields.io/badge/Go-1.24.5-blue.svg)](https://golang.org/doc/devel/release.html)
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+A Go service behind the [Tyk](https://tyk.io) API gateway. The gateway reads the service's OpenAPI spec and checks each request against it, so the service never sees a request that breaks the contract.
 
-> **Note**: This is a GitHub template repository. Use this template to create a new Go project with a standardized structure and tooling.
+## What it shows
 
-## 📋 How to Use This Template
+Request validation can move out of the service and into the gateway. The OpenAPI spec in [api/openapi.json](api/openapi.json) does two jobs:
 
-1. Click the "Use this template" button at the top of this repository page
-2. Name your project and provide a description
-3. Clone your new repository
-4. Customize the project by:
-   - Updating this README with your project name and description
-   - Modifying the code in `cmd/main.go` to implement your application
-   - Updating the `go.mod` file with your module path
+- It is the contract of the service: `POST /echo` takes a `message` of 3 to 32 characters.
+- Its `x-tyk-api-gateway` block is a Tyk OAS API definition. It tells the gateway to listen on `/api/`, to proxy to the service, and to validate the `echo` operation.
 
-## 📚 About This Template
+So a call through the gateway with a 2-character message gets a `400` from the gateway. The same call to the service directly gets a `200`, because the service has no check of its own.
 
-- This template adopts the [Standard Go Project Layout](https://github.com/golang-standards/project-layout) for a clean
-  and organized codebase.
+The templates in [configs/tyk/templates](configs/tyk/templates) give the gateway's error responses a fixed JSON shape: a `code` and a `message`.
 
-- We recommend following the guidelines outlined in [Effective Go](https://go.dev/doc/effective_go). Most formatting can
-  be automatically handled using the `go fmt` tool.
+## Run it
 
-- For projects involving API design, we highly recommend referring to the
-  [Google API Design Guide](https://cloud.google.com/apis/design) for best practices.
+1. Install [mise](https://mise.jdx.dev/getting-started.html) and [Docker](https://docs.docker.com/get-docker/).
+2. Install the tools, then start Redis, the gateway, and the service, and load the API definition:
 
-- This template uses [Moonrepo](https://moonrepo.dev/) as its primary build system. Moonrepo provides consistent tooling,
-  task running, and dependency management across the project.
+   ```bash
+   git clone git@github.com:tabmadi/go-tyk-example.git
+   cd go-tyk-example
+   mise install
+   mise run setup
+   mise run up
+   ```
 
-## 🔧 Setup
+3. Call the service through the gateway, then directly:
 
-### Using Moonrepo (Recommended)
+   ```bash
+   # Through the gateway: a valid message passes
+   curl -s localhost:8888/api/echo -H 'Content-Type: application/json' -d '{"message":"hello"}'
 
-To set up the project with Moonrepo:
+   # Through the gateway: a 2-character message fails validation
+   curl -s localhost:8888/api/echo -H 'Content-Type: application/json' -d '{"message":"hi"}'
 
-```shell
-# Install Moonrepo's proto tool if you don't have it
-curl -fsSL https://moonrepo.dev/install/proto.sh | bash
+   # Directly: the service accepts the same message
+   curl -s localhost:8080/echo -H 'Content-Type: application/json' -d '{"message":"hi"}'
+   ```
 
-# Install required tools and dependencies
-proto use
-moon :setup
-```
+4. Stop everything with `mise run down`.
 
-### Using Make (Compatibility)
+| Port | Serves |
+| --- | --- |
+| `8888` | The Tyk gateway |
+| `9696` | The Tyk control API, which `mise run api:load` calls |
+| `8080` | The Go service |
 
-A Makefile is provided for compatibility with traditional workflows, but it's just a wrapper around Moonrepo commands:
+## How it works
 
-```shell
-make install
-```
+| File | Holds |
+| --- | --- |
+| [`api/openapi.json`](api/openapi.json) | The contract and the Tyk API definition |
+| [`compose.yaml`](compose.yaml) | Redis, the gateway, and the service on one network |
+| [`configs/tyk/templates/`](configs/tyk/templates) | The JSON shape of the gateway's error responses |
+| [`internal/server/server.go`](internal/server/server.go) | The Fiber server with the `/echo` handler |
+| [`internal/config/config.go`](internal/config/config.go) | The listen address and the read timeout |
+| [`Dockerfile`](Dockerfile) | The service image, built from `bin/api` |
 
-### Manual Setup
+`mise run up` builds a Linux binary, builds the `go-webservice` image, and starts the stack. It then posts `api/openapi.json` to the control API and reloads the gateway.
 
-You can also manually install dependencies with:
+## What is deliberately missing
 
-```shell
-go mod download
-```
+- **Auth**: the API definition accepts every caller. Tyk adds keys, JWT, or OAuth in the same block.
+- **A real secret**: the gateway secret is a fixed value for the local stack, in `.mise.toml` and `compose.yaml`.
+- **Persistent API definitions**: the gateway keeps the loaded definition in memory. After a restart, run `mise run api:load` again.
+- **Tests and configuration from the environment**: the service has neither.
 
-### Running the Code
+## Tasks
 
-To run the code:
+| Task | Does |
+| --- | --- |
+| `mise run setup` | Downloads the modules and installs the git hooks |
+| `mise run up` | Builds the image, starts the stack, and loads the API definition |
+| `mise run api:load` | Loads `api/openapi.json` into the gateway |
+| `mise run down` | Stops every container |
+| `mise run run` | Runs the service from source, without the gateway |
+| `mise run build` | Builds a static Linux binary at `bin/api` |
+| `mise run lint` | Runs `lint:go`, `lint:md`, and `lint:secrets` |
+| `mise run format` | Applies every formatter |
+| `mise run check` | Runs `lint` and `test`. Run it before you finish a change |
+| `mise run ci` | Runs exactly what CI runs. The `pre-push` hook runs it too |
 
-```shell
-# Using Moonrepo
-moon :run
+## License
 
-# Using Make
-make run
-
-# Using Go directly
-go run ./cmd
-```
-
-## 🔨 Build
-
-### Using Moonrepo (Recommended)
-
-To build the project with Moonrepo:
-
-```shell
-moon :build
-```
-
-The binary file will be created in the `bin` directory.
-
-### Using Make (Compatibility)
-
-You can also use Make, which will call the Moonrepo build command:
-
-```shell
-make
-# or
-make build
-```
-
-## 🛠️ Available Commands
-
-### Moonrepo Commands
-
-The project defines several tasks in the `moon.yml` file:
-
-- `moon :setup` - Set up the project dependencies
-- `moon :clean` - Clean build artifacts
-- `moon :format` - Format the code
-- `moon :lint` - Lint the code
-- `moon :test` - Run tests
-- `moon :build` - Build the project
-- `moon :run` - Run the application
-
-### Make Commands
-
-The Makefile provides the following commands (all of which call the corresponding Moonrepo commands):
-
-```shell
-make help     # Show available commands
-make install  # Install tools and dependencies
-make clean    # Clean build artifacts
-make format   # Format the code
-make lint     # Lint the code
-make test     # Run tests
-make build    # Build the project
-make run      # Run the application
-make          # Equivalent to 'make clean build'
-```
+Apache License 2.0. See [LICENSE](LICENSE).

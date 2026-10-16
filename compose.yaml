@@ -16,7 +16,7 @@ services:
       - "8888:8080"
       - "9696:9696"
     environment:
-      - TYK_GW_SECRET=352d20ee67be67f6340b4c0605b044b7
+      - TYK_GW_SECRET=${TYK_GW_SECRET:-352d20ee67be67f6340b4c0605b044b7}
       - TYK_GW_STORAGE_TYPE=redis
       - TYK_GW_STORAGE_ADDRS=tyk-redis:6379
       - TYK_GW_ENABLEAPI=true

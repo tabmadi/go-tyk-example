@@ -8,7 +8,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/logger"
 	"github.com/gofiber/fiber/v2/middleware/recover"
 
-	"github.com/tab-sama/go-tyk-template/internal/config"
+	"github.com/tabmadi/go-tyk-example/internal/config"
 )
 
 // Server represents an HTTP server with echo functionality.
@@ -34,6 +34,7 @@ type ErrorResponse struct {
 
 // NewServer creates a new Server instance.
 func NewServer(cfg *config.Config) *Server {
+	//nolint:exhaustruct_v5 // the zero value of each other field is the Fiber default
 	app := fiber.New(fiber.Config{
 		ReadTimeout: cfg.TimeOut,
 	})
@@ -62,7 +63,7 @@ func (s *Server) echoHandler(ctx *fiber.Ctx) error {
 
 	err := ctx.BodyParser(&req)
 	if err != nil {
-		return ctx.Status(fiber.StatusBadRequest).JSON(&ErrorResponse{
+		return sendJSON(ctx, fiber.StatusBadRequest, &ErrorResponse{
 			Error: "Invalid JSON format",
 		})
 	}
@@ -71,7 +72,16 @@ func (s *Server) echoHandler(ctx *fiber.Ctx) error {
 		Message: req.Message,
 	}
 
-	return ctx.Status(fiber.StatusOK).JSON(response)
+	return sendJSON(ctx, fiber.StatusOK, response)
+}
+
+func sendJSON(ctx *fiber.Ctx, status int, body any) error {
+	err := ctx.Status(status).JSON(body)
+	if err != nil {
+		return fmt.Errorf("server: %w", err)
+	}
+
+	return nil
 }
 
 // setup configures the middlewares and HTTP routes.

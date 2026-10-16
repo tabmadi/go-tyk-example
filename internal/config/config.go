@@ -3,6 +3,8 @@ package config
 
 import "time"
 
+const defaultTimeout = 15 * time.Second
+
 // Config holds server configuration settings.
 type Config struct {
 	ListenAddress string
@@ -13,7 +15,7 @@ type Config struct {
 func Load() *Config {
 	cfg := &Config{
 		ListenAddress: "0.0.0.0:8080",
-		TimeOut:       time.Second * 15,
+		TimeOut:       defaultTimeout,
 	}
 
 	return cfg

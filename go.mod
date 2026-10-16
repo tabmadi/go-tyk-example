@@ -1,6 +1,6 @@
-module github.com/tab-sama/go-tyk-template
+module github.com/tabmadi/go-tyk-example
 
-go 1.24.6
+go 1.27.2
 
 require github.com/gofiber/fiber/v2 v2.52.9
 

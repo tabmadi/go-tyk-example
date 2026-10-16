@@ -4,8 +4,8 @@ package main
 import (
 	"log"
 
-	"github.com/tab-sama/go-tyk-template/internal/config"
-	"github.com/tab-sama/go-tyk-template/internal/server"
+	"github.com/tabmadi/go-tyk-example/internal/config"
+	"github.com/tabmadi/go-tyk-example/internal/server"
 )
 
 func main() {
